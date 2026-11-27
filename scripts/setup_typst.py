@@ -1,4 +1,4 @@
-"""Install Typst and the template fonts into the project's .typst directory."""
+"""Install Typst, fonts, and the template into the project's .typst directory."""
 
 import platform
 import shutil
@@ -10,6 +10,10 @@ from urllib.request import urlopen
 
 VERSION = "0.15.1"
 ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE_NAME = "fantasy-encyclopedia"
+TEMPLATE_VERSION = "0.1.0"
+TEMPLATE_IMPORT = f"@local/{TEMPLATE_NAME}:{TEMPLATE_VERSION}"
+TEMPLATE_PACKAGE = Path("local", TEMPLATE_NAME, TEMPLATE_VERSION)
 PLATFORMS = {
     "Linux": ("unknown-linux-musl", ".tar.xz", "typst"),
     "Darwin": ("apple-darwin", ".tar.xz", "typst"),
@@ -59,6 +63,15 @@ def main():
             staged.replace(binary)
 
     shutil.copytree(ROOT / "fonts", tools_dir / "fonts", dirs_exist_ok=True)
+    package_dir = tools_dir / "packages" / TEMPLATE_PACKAGE
+    package_dir.mkdir(parents=True, exist_ok=True)
+    for filename in (f"{TEMPLATE_NAME}.typ", "cover.png", "page_border.png"):
+        shutil.copyfile(ROOT / filename, package_dir / filename)
+    (package_dir / "typst.toml").write_text(
+        f'[package]\nname = "{TEMPLATE_NAME}"\nversion = "{TEMPLATE_VERSION}"\n'
+        f'entrypoint = "{TEMPLATE_NAME}.typ"\n',
+        encoding="utf-8",
+    )
     print(f"Typst {VERSION} is ready at {binary}")
 
 

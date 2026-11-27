@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""
-Markdown to Typst Converter using mistletoe
-"""
-import sys
-import os
-from datetime import date
+"""Convert Markdown files to encyclopedia Typst source."""
 
+import json
+import os
+import sys
 
 from mistletoe import Document
-from mistletoe.ast_renderer import AstRenderer
-from mistletoe.block_token import Heading, Paragraph, BlockCode, List, ListItem, Quote
-from mistletoe.span_token import RawText, Emphasis, Strong, InlineCode, LineBreak, Link
+from mistletoe.block_token import Heading
+
 from typst_renderer import TypstRenderer
 
-def convert_md_to_typst(input_file, output_file):
-    """Convert Markdown file to Typst format, sorting content by H1 headings"""
+
+def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-encyclopedia.typ") -> int:
+    """Write encyclopedia Typst source and return the number of sorted entries."""
     with open(input_file, 'r', encoding='utf-8') as f:
         md_content = f.read()
 
@@ -69,12 +67,11 @@ def convert_md_to_typst(input_file, output_file):
 
 
     # Begin Typst output
-    typst_output = ''
-    typst_output += """#import "@preview/in-dexter:0.7.0": *
+    typst_output = f"""#import "@preview/in-dexter:0.7.0": *
 #let index-main(..args) = index(fmt: strong, ..args)
 
 
-#import "fantasy-encyclopedia.typ": fantasy-encyclopedia
+#import {json.dumps(template_import, ensure_ascii=False)}: fantasy-encyclopedia
 #show: fantasy-encyclopedia.with(
   title: [
     #v(-90pt)On the #linebreak() Nature of #linebreak() Bremwith
@@ -82,28 +79,20 @@ def convert_md_to_typst(input_file, output_file):
 )
 """
 
-    # Render each section
-    #for title, nodes in final_sections:
-    #    typst_output += render_nodes(nodes)
     with TypstRenderer() as r:
         typst_output += r.render(ast)
 
-
-
-
-
-    typst_output +="""\n#pagebreak()
+    typst_output += """\n#pagebreak()
 = Index
 #columns(2)[
   #make-index(title: none)
-  ]"""    
+  ]"""
 
     # Write to output file
     with open(output_file, 'w', encoding='utf-8') as f:
         f.write(typst_output)
 
-    print(f"Converted {input_file} to {output_file}")
-    print(f"Sorted {len(sorted_sections)} sections by H1 headings.")
+    return len(sorted_sections)
 
 
 # def render_nodes(nodes):
@@ -170,7 +159,9 @@ def main():
     if not os.path.isfile(input_file):
         print(f"Error: input file '{input_file}' does not exist")
         sys.exit(1)
-    convert_md_to_typst(input_file, output_file)
+    entry_count = convert_md_to_typst(input_file, output_file)
+    print(f"Converted {input_file} to {output_file}")
+    print(f"Sorted {entry_count} sections by H1 headings.")
 
 if __name__ == "__main__":
     main()
