@@ -62,6 +62,12 @@ Parts appear in manuscript order, each on a centered divider page. Entries sort 
 
 The included `example.md` demonstrates three parts. If you already installed Typst for this checkout, run `uv run --locked python scripts/setup_typst.py` again to refresh the local template before building it.
 
+### Paper texture
+
+Interior pages, part dividers, and the index use a light parchment texture by default. Set `use_paper_texture: false` in the YAML front matter for white paper with the same page border. The cover uses its own artwork.
+
+The bundled `paper_texture.jpg` is VWolfdog’s `WarmParchment.jpg`, released under CC0 1.0. [Original texture](https://lpc.opengameart.org/content/parchement-textures) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
 ### Index references
 
 Each top-level heading gets a bold page number in the index. Mentions in other entries add regular-weight page numbers under the same name. Matching uses the full heading text and ignores capitalization, so “the Witherwoods” matches “The Witherwoods.” Mentions in an entry’s own body and repeated references to the same page are skipped. Automatic references come from visible body prose, including lists, quotes, table cells, and link labels. Code, introductory text, and footnote definitions are excluded.

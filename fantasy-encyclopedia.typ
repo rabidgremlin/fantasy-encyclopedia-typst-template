@@ -10,7 +10,7 @@
   ],
 )
 
-#let fantasy-encyclopedia(title:"", body) = {
+#let fantasy-encyclopedia(title: "", use-paper-texture: true, body) = {
 
   set page(paper: "a4", numbering: none, background:{image("cover.png", width: 100%)})
 
@@ -47,14 +47,14 @@
           },      
     columns: 2,
     numbering: "1",
-    background: context{
-            if calc.odd(here().page()) {
-              scale(x: -100%,image("page_border.png", width: 100%))
-            } else {
-              image("page_border.png", width: 100%)
-            }
-      
-    }
+    background: context {
+      if use-paper-texture {
+        place(top + left, image("paper_texture.jpg", width: 100%, height: 100%, fit: "cover"))
+        place(top + left, rect(width: 100%, height: 100%, fill: rgb("#ffffffa8"), stroke: none))
+      }
+      let border = image("page_border.svg", width: 100%)
+      if calc.odd(here().page()) { scale(x: -100%, border) } else { border }
+    },
   )
   counter(page).update(1)
 

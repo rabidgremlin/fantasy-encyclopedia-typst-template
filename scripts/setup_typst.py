@@ -65,7 +65,7 @@ def main():
     shutil.copytree(ROOT / "fonts", tools_dir / "fonts", dirs_exist_ok=True)
     package_dir = tools_dir / "packages" / TEMPLATE_PACKAGE
     package_dir.mkdir(parents=True, exist_ok=True)
-    for filename in (f"{TEMPLATE_NAME}.typ", "cover.png", "page_border.png"):
+    for filename in (f"{TEMPLATE_NAME}.typ", "cover.png", "page_border.png", "page_border.svg", "paper_texture.jpg"):
         shutil.copyfile(ROOT / filename, package_dir / filename)
     (package_dir / "typst.toml").write_text(
         f'[package]\nname = "{TEMPLATE_NAME}"\nversion = "{TEMPLATE_VERSION}"\n'

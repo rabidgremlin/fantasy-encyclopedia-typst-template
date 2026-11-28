@@ -42,10 +42,22 @@ class ConverterTest(unittest.TestCase):
             ('title: " "', "must be a nonblank string"),
             ('parts: "true"', "'parts' must be a boolean"),
             ("parts: 1", "'parts' must be a boolean"),
-            ("subtitle: A field for later", "only the 'title' and 'parts' fields are supported"),
+            ('use_paper_texture: "false"', "'use_paper_texture' must be a boolean"),
+            ("use_paper_texture: null", "'use_paper_texture' must be a boolean"),
+            ("subtitle: A field for later", "only 'title', 'parts', and 'use_paper_texture' are supported"),
         ):
             with self.subTest(metadata=metadata), self.assertRaisesRegex(FrontMatterError, message):
                 self.convert(f"---\n{metadata}\n---\n# An entry\n")
+
+    def test_paper_texture_defaults_to_true_and_can_be_disabled(self):
+        markdown = "# An entry\n"
+        default = self.convert(markdown)
+        self.assertIn("use-paper-texture: true,", default)
+        self.assertEqual(self.convert("---\nuse_paper_texture: true\n---\n" + markdown), default)
+        self.assertEqual(
+            self.convert("---\nuse_paper_texture: false\n---\n" + markdown),
+            default.replace("use-paper-texture: true,", "use-paper-texture: false,"),
+        )
 
     def test_parts_keep_manuscript_order_and_sort_entries_within_each_part(self):
         typst = self.convert(

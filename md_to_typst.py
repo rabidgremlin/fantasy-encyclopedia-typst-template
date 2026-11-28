@@ -21,14 +21,14 @@ class DocumentStructureError(ValueError):
     """The Markdown headings do not follow the selected format."""
 
 
-def _read_front_matter(markdown: str) -> tuple[str | None, bool, str]:
+def _read_front_matter(markdown: str) -> tuple[str | None, bool, bool, str]:
     opening, _, rest = markdown.partition("\n")
     if opening.removeprefix("\ufeff") != "---":
-        return None, False, markdown
+        return None, False, True, markdown
 
     closing = re.search(r"^---$", rest, re.MULTILINE)
     if closing is None:
-        return None, False, markdown
+        return None, False, True, markdown
 
     try:
         metadata = yaml.safe_load(rest[:closing.start()])
@@ -37,11 +37,11 @@ def _read_front_matter(markdown: str) -> tuple[str | None, bool, str]:
 
     body = rest[closing.end():].removeprefix("\n")
     if metadata is None:
-        return None, False, body
+        return None, False, True, body
     if not isinstance(metadata, dict):
         raise FrontMatterError("expected a YAML mapping")
-    if metadata.keys() - {"title", "parts"}:
-        raise FrontMatterError("only the 'title' and 'parts' fields are supported")
+    if metadata.keys() - {"title", "parts", "use_paper_texture"}:
+        raise FrontMatterError("only 'title', 'parts', and 'use_paper_texture' are supported")
 
     title = metadata.get("title")
     if "title" in metadata and (not isinstance(title, str) or not title.strip()):
@@ -49,7 +49,10 @@ def _read_front_matter(markdown: str) -> tuple[str | None, bool, str]:
     parts = metadata.get("parts", False)
     if not isinstance(parts, bool):
         raise FrontMatterError("'parts' must be a boolean (true or false)")
-    return title, parts, body
+    use_paper_texture = metadata.get("use_paper_texture", True)
+    if not isinstance(use_paper_texture, bool):
+        raise FrontMatterError("'use_paper_texture' must be a boolean (true or false)")
+    return title, parts, use_paper_texture, body
 
 
 def _title_line(line: str) -> str:
@@ -100,7 +103,7 @@ def _arrange_parts(nodes):
 def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-encyclopedia.typ") -> int:
     """Write encyclopedia Typst source and return the number of sorted entries."""
     with open(input_file, 'r', encoding='utf-8') as f:
-        document_title, use_parts, md_content = _read_front_matter(f.read())
+        document_title, use_parts, use_paper_texture, md_content = _read_front_matter(f.read())
 
     ast = Document(md_content)
     part_titles = {}
@@ -144,6 +147,7 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
 
 #import {json.dumps(template_import, ensure_ascii=False)}: {template_functions}
 #show: fantasy-encyclopedia.with(
+  use-paper-texture: {json.dumps(use_paper_texture)},
   title: [
     #v(-90pt){cover_title}
   ]
