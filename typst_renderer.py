@@ -112,7 +112,7 @@ class TypstRenderer(BaseRenderer):
         normalize_whitespace=False,
         entry_names=None,
         index_mentions=None,
-        part_titles=None,
+        part_dividers=None,
         entry_ordinals=None,
     ):
         # remove footnotes, as in MarkdownRenderer
@@ -136,7 +136,7 @@ class TypstRenderer(BaseRenderer):
         self.normalize_whitespace = normalize_whitespace
         self.entry_names = entry_names or {}
         self.index_mentions = index_mentions or {}
-        self.part_titles = part_titles or {}
+        self.part_dividers = part_dividers or {}
         self.entry_ordinals = entry_ordinals or {}
         # mapping for inline footnotes: number -> text
         self.footnotes = {}
@@ -287,14 +287,30 @@ class TypstRenderer(BaseRenderer):
                         continue
             filtered_children.append(child)
             i += 1
-        # render remaining blocks
-        return self.blocks_to_lines(filtered_children, max_line_length=max_line_length)
+        if not self.part_dividers:
+            yield from self.blocks_to_lines(filtered_children, max_line_length=max_line_length)
+            return
+
+        # Keep introductions top-level for footnote discovery, then render them inside their dividers.
+        intro_blocks = {block for _, intro in self.part_dividers.values() for block in intro}
+        surviving_blocks = set(filtered_children)
+        for child in filtered_children:
+            if child in self.part_dividers:
+                title, intro = self.part_dividers[child]
+                blocks = (block for block in intro if block in surviving_blocks)
+                lines = list(self.blocks_to_lines(blocks, max_line_length=max_line_length))
+                if any(line.strip() for line in lines):
+                    yield f"#encyclopedia-part({typst_string(title)}, intro: ["
+                    yield from lines
+                    yield "])"
+                else:
+                    yield f"#encyclopedia-part({typst_string(title)})"
+            elif child not in intro_blocks:
+                yield from self.blocks_to_lines([child], max_line_length=max_line_length)
 
     def render_heading(
         self, token: block_token.Heading | block_token.SetextHeading, max_line_length: int
     ) -> Iterable[str]:
-        if title := self.part_titles.get(token):
-            return [f"#encyclopedia-part({typst_string(title)})"]
         marker = "=" * token.level
         # extract raw text and optional inline footnote number
         raw = token.children[0].content if token.children and isinstance(token.children[0], span_token.RawText) else ""
@@ -329,7 +345,7 @@ class TypstRenderer(BaseRenderer):
     def render_setext_heading(
         self, token: block_token.SetextHeading, max_line_length: int
     ) -> Iterable[str]:
-        if token in self.part_titles or token in self.entry_ordinals:
+        if token in self.entry_ordinals:
             yield from self.render_heading(token, max_line_length)
             return
         yield from self.span_to_lines(token.children, max_line_length=max_line_length)

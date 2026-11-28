@@ -86,13 +86,13 @@ def _arrange_parts(nodes):
         if isinstance(node, heading_types) and node.level == 2:
             raise DocumentStructureError("Add an H1 part heading above the first H2 entry.")
 
-    part_titles = {}
+    part_dividers = {}
     entries = []
     for name, (heading, *body) in parts:
         if not name:
             raise DocumentStructureError("Each H1 part heading must have a title.")
-        part_titles[heading] = name
         introduction, part_entries = _split_at_headings(body, 2, heading_types)
+        part_dividers[heading] = (name, introduction)
         part_entries.sort(key=lambda entry: entry[0])
         ordered.extend([heading, *introduction])
         for title, entry in part_entries:
@@ -103,7 +103,7 @@ def _arrange_parts(nodes):
                     node.level -= 1
             ordered.extend(entry)
         entries.extend(part_entries)
-    return ordered, entries, part_titles
+    return ordered, entries, part_dividers
 
 
 def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-encyclopedia.typ") -> int:
@@ -112,10 +112,10 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
         settings, md_content = _read_front_matter(f.read())
 
     ast = Document(md_content)
-    part_titles = {}
+    part_dividers = {}
     entry_ordinals = {}
     if settings.parts:
-        ast.children, sections, part_titles = _arrange_parts(ast.children)
+        ast.children, sections, part_dividers = _arrange_parts(ast.children)
         entry_ordinals = {nodes[0]: ordinal for ordinal, (_, nodes) in enumerate(sections, start=1)}
     else:
         introduction, sections = _split_at_headings(ast.children, 1)
@@ -129,7 +129,7 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
     if settings.title is not None:
         title = "#linebreak()".join(map(_title_line, settings.title.rstrip("\n").split("\n")))
 
-    template_functions = "fantasy-encyclopedia, encyclopedia-part" if part_titles else "fantasy-encyclopedia"
+    template_functions = "fantasy-encyclopedia, encyclopedia-part" if part_dividers else "fantasy-encyclopedia"
     typst_output = f"""#import "@preview/in-dexter:0.7.0": *
 #let index-main(target: none, ..args) = context {{
   let physical-page = here().page()
@@ -164,7 +164,7 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
     with TypstRenderer(
         entry_names=entry_names,
         index_mentions=index_mentions,
-        part_titles=part_titles,
+        part_dividers=part_dividers,
         entry_ordinals=entry_ordinals,
     ) as r:
         typst_output += r.render(ast)

@@ -8,6 +8,8 @@ parts: true
 
 # Realms and Wilds
 
+Roads in Bremwith follow the ground that will bear them. Forest paths cling to ridges, fen tracks vanish beneath the spring floods, and boatkeepers measure the distance between villages by the pull of the current. The places gathered here explain why a short journey on a map can take a week on the road.
+
 ## Bremwith
 Bremwith is an ancient and varied land of myth, magic, and memory—an expanse of mist-cloaked mountains, glimmering fens, forgotten ruins, and vibrant settlements stitched together by old roads and older stories. Once the heart of the Celestian Concord—a long-fallen alliance of kingdoms, orders, and freeholds—Bremwith today is a realm both fractured and fertile, where the echoes of legendary ages hum just beneath the surface of everyday life. From the high cliffs of Windshore to the eerie black reefs near Gloamreach, its geography is as treacherous as it is awe-inspiring, a land shaped equally by the elements and the deeds of mortals and gods.
 
@@ -31,6 +33,8 @@ Scholars and treasure-seekers have made attempts to explore the Gloamreach durin
 
 # Landmarks and Wonders
 
+Pilots take their bearings from towers and broken peaks, while travellers on foot look for shrine steps and stones set beside the road. The stories attached to these landmarks are often as useful as their shapes. A good account gives both, since a storm can hide a spire and a flood can move a path.
+
 ## Aelstrom Spire
 Rising like a needle from the cliffs of the Windshore, the Aelstrom Spire is a relic from the Age of High Arcana, built by the storm-sages of the Skysworn Order. The Spire hums with barely contained energy, crackling with lightning even on the clearest days. No door exists at its base, only a shimmering arcane seal known as the Gale Sigil, which only opens for those who carry a storm-forged shard.
 
@@ -52,6 +56,8 @@ Located in the tranquil village of Lathmere, the Starwell is a mysterious pool w
 Once a site of pilgrimage, the Starwell is now kept sealed under the watch of the Astral Custodians, a dwindling order of monks who claim to have touched the sky with their minds. Every solstice, they perform a quiet ritual to realign the well’s constellations, lest the sky it reflects descend in wrath upon the waking world.
 
 # Lore and Curiosities
+
+The smallest relics are often the best remembered. A boatkeeper knows where a lantern must be hung, and a market warden remembers which promises belong in the evening ledger. These accounts set down what people still do and say, along with the older stories they give for their customs.
 
 ## The Hollow King
 The Hollow King is not a place, but a legend—a faceless monarch who ruled all of Bremwith from a throne of bones and glass. Though no records of his reign exist in conventional history, references to him appear in children’s rhymes, old wives’ tales, and the terrified whispers of the dying. Some say he was never truly alive, but rather a vessel for the collective fear of a people.

@@ -79,12 +79,14 @@ class ConverterTest(unittest.TestCase):
             '# Alchemy\n\n## Agate\n\n# Empty\n'
         )
         markers = (
-            'Book preface.', '#encyclopedia-part("Zoology")', 'Part preface.',
+            'Book preface.', '#encyclopedia-part("Zoology", intro: [', 'Part preface.',
             '= Badgers #index-main', '= Wolves #index-main', '== Hunting',
             '#encyclopedia-part("Alchemy")', '= Agate #index-main', '#encyclopedia-part("Empty")',
         )
         positions = [typst.index(marker) for marker in markers]
         self.assertEqual(positions, sorted(positions))
+        self.assertRegex(typst, r'Part preface\.\s*\]\)\s*= Badgers')
+        self.assertEqual(typst.count('Part preface.'), 1)
         self.assertIn('#index-mention("Agate");', typst)
         self.assertNotIn('#index-main("Zoology"', typst)
         self.assertNotIn('#index-main("Hunting"', typst)
@@ -98,6 +100,20 @@ class ConverterTest(unittest.TestCase):
         typst = self.convert('---\nparts: true\n---\nPlaces\n======\n\nThe Gate\n--------\n')
         self.assertIn('#encyclopedia-part("Places")', typst)
         self.assertIn('= The Gate #index-main("The Gate",', typst)
+
+    def test_part_intro_uses_document_footnotes_and_markdown_blocks(self):
+        typst = self.convert(
+            '---\nparts: true\n---\n# Places\n\nRead the [guide](https://example.org)[^1].\n\n'
+            '- Bring a map.\n- Carry a light.\n\n'
+            '[^2]: A note for the entry.\n\n## The Gate\n\nThe path is steep[^2].\n\n'
+            '[^1]: A note for the introduction.\n'
+        )
+        intro, entry = typst.split('= The Gate #index-main', 1)
+        intro = intro.split('#encyclopedia-part("Places", intro: [', 1)[1]
+        self.assertIn('#link("https://example.org")[guide];', intro)
+        self.assertIn('#footnote[A note for the introduction.]', ' '.join(intro.split()))
+        self.assertRegex(intro, r'- Bring a map\.\s+- Carry a light\.')
+        self.assertIn('#footnote[A note for the entry.]', ' '.join(entry.split()))
 
     def test_h2_entry_requires_a_part(self):
         with self.assertRaisesRegex(DocumentStructureError, 'Add an H1 part heading'):

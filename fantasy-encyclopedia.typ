@@ -1,12 +1,15 @@
 
 #import "@preview/hydra:0.6.1": hydra
 
-#let encyclopedia-part(title) = page(
+#let encyclopedia-part(title, intro: []) = page(
   columns: 1,
   header: none,
-  footer: none,
   align(center + horizon)[
     #metadata(none)<encyclopedia-part-divider>#text(title, font: "Charm", size: 44pt)
+    #if intro != [] [
+      #v(1em)
+      #block(width: 80%, align(left, intro))
+    ]
   ],
 )
 

@@ -52,6 +52,8 @@ parts: true
 
 # Places
 
+These entries follow the old roads out of Bremwith.
+
 ## The Witherwoods
 
 ## Aelstrom Spire
@@ -61,7 +63,7 @@ parts: true
 ## The Hollow King
 ```
 
-Parts appear in manuscript order, each on a centered divider page. Entries sort alphabetically within their part. Place every `##` entry below a `#` part heading. With `parts: false` or with the setting omitted, `#` headings define entries directly.
+Parts appear in manuscript order. Each starts on a numbered divider page with its title and optional introduction centered together vertically. Put the introduction between the `#` part heading and the first `##` entry. Longer introductions continue onto numbered pages, and the entries start on a fresh page. Entries sort alphabetically within their part. Place every `##` entry below a `#` part heading. With `parts: false` or with the setting omitted, `#` headings define entries directly.
 
 The included `example.md` demonstrates three parts. If you already installed Typst for this checkout, run `uv run --locked python scripts/setup_typst.py` again to refresh the local template before building it.
 
