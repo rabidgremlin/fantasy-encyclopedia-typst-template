@@ -67,3 +67,18 @@ Alchemists have studied Emberroot for centuries, noting its affinity with ley li
 Once the sacred symbol of the Oracle of Durnwyn, the Shattered Bell was said to ring not with sound, but with fate. Forged from starmetal and soul-glass, the bell’s chimes could alter destinies, sever futures, or bind souls to one another. It hung for centuries in the Hall of Echoes, where acolytes would interpret its silent tolls during major events.
 
 During the Siege of Durnwyn, the bell was broken by a spellfire blast. Its fragments were scattered across Bremwith, and many believe whoever reassembles the bell will gain the power to rewrite the course of the world. A dozen factions now hunt the fragments—some to rebuild, some to destroy. But all are warned: the bell’s voice may not favor its new master.
+
+## Glasswake Lanterns
+Boatkeepers of the Gloamreach hang low blue lanterns at the bends where the channels divide. Their panes are made from glass washed ashore after storms. Each carries a thin white seam that catches the flame and throws a narrow reflection across the water. At the last inhabited landing, the keeper hangs two lanterns together. Beyond that point a traveller must take the soundings for themselves.
+
+The flame was once thought to burn on oil pressed from a plant of Moonmire Fen. The marsh families say their ancestors traded the blue glass, and that the oil came from ordinary rushes. A surviving keeper’s account describes a third ingredient recorded only as “the toll.” Old boatkeepers still leave a small coin beside the lamp before making a crossing. A coin found in the dish the next morning is returned to the traveller, who is expected to catch the next boat upriver.
+
+## The Gloaming Ledger
+The market wardens of Lathmere once kept a second book for bargains made after sunset. Its first pages list the price of lamp oil, winter apples, and rooms over the smithy. Later pages record promises of an evening’s firewood, a roof repaired before the rains, or a child carried home through floodwater. The wardens read out the unsettled promises at the end of each year so the people who owed them could speak for themselves.
+
+The last surviving copy records a trade in Emberroot, witnessed by a guide from the Witherwoods. The sum is ordinary, but the witness signed with two different hands. Local storytellers say one belonged to the guide and the other to the Hollow King. The archivist in Lathmere dates the earlier signature to six days before the bargain. Whatever the book is recording, the two names were entered on separate visits.
+
+## The Saltbound Oath
+When the channels of the Gloamreach flooded, two neighbouring villages sometimes claimed the same surviving landing. The eldest boatkeepers would meet on the steps, each with a cup of fresh water and a pinch of salt from their own hearth. They emptied their cups into a common bowl and took turns drinking from it. In return, each village agreed to keep the landing repaired and shelter the other’s boats until the channels separated again.
+
+The oldest account of the rite is copied into the Gloaming Ledger. Beside the account is a list of the boats each village was able to save, along with the names of their owners. In later copies the list gives way to an instruction to strike the Shattered Bell once. Anyone who breaks the bargain will hear the bell again when they next approach the water. No surviving landing has a bell old enough to settle the matter.
