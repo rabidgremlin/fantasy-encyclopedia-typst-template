@@ -8,7 +8,7 @@ import sys
 
 import yaml
 from mistletoe import Document
-from mistletoe.block_token import Heading
+from mistletoe.block_token import Heading, SetextHeading
 
 from typst_renderer import TypstRenderer, collect_index_mentions, heading_index_name, typst_string
 
@@ -17,14 +17,18 @@ class FrontMatterError(ValueError):
     """The Markdown front matter could not be read."""
 
 
-def _read_front_matter(markdown: str) -> tuple[str | None, str]:
+class DocumentStructureError(ValueError):
+    """The Markdown headings do not follow the selected format."""
+
+
+def _read_front_matter(markdown: str) -> tuple[str | None, bool, str]:
     opening, _, rest = markdown.partition("\n")
     if opening.removeprefix("\ufeff") != "---":
-        return None, markdown
+        return None, False, markdown
 
     closing = re.search(r"^---$", rest, re.MULTILINE)
     if closing is None:
-        return None, markdown
+        return None, False, markdown
 
     try:
         metadata = yaml.safe_load(rest[:closing.start()])
@@ -33,56 +37,90 @@ def _read_front_matter(markdown: str) -> tuple[str | None, str]:
 
     body = rest[closing.end():].removeprefix("\n")
     if metadata is None:
-        return None, body
+        return None, False, body
     if not isinstance(metadata, dict):
         raise FrontMatterError("expected a YAML mapping")
-    if metadata.keys() - {"title"}:
-        raise FrontMatterError("only the 'title' field is supported")
-    if "title" not in metadata:
-        return None, body
+    if metadata.keys() - {"title", "parts"}:
+        raise FrontMatterError("only the 'title' and 'parts' fields are supported")
 
-    title = metadata["title"]
-    if not isinstance(title, str) or not title.strip():
+    title = metadata.get("title")
+    if "title" in metadata and (not isinstance(title, str) or not title.strip()):
         raise FrontMatterError("'title' must be a nonblank string")
-    return title, body
+    parts = metadata.get("parts", False)
+    if not isinstance(parts, bool):
+        raise FrontMatterError("'parts' must be a boolean (true or false)")
+    return title, parts, body
 
 
 def _title_line(line: str) -> str:
     return f"#text({typst_string(line)})"
 
 
-def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-encyclopedia.typ") -> int:
-    """Write encyclopedia Typst source and return the number of sorted entries."""
-    with open(input_file, 'r', encoding='utf-8') as f:
-        document_title, md_content = _read_front_matter(f.read())
-
-    # Parse Markdown to AST
-    ast = Document(md_content)
-
-    # Split the document into entries, preserving introductory text separately.
+def _split_at_headings(nodes, level, heading_types=(Heading,)):
+    """Split top-level blocks into an introduction and sections in source order."""
     sections = []
     introduction = []
-    entry_names = {}
-
-    for node in ast.children:
-        if isinstance(node, Heading) and node.level == 1:
-            title = heading_index_name(node)
-            sections.append((title, [node]))
-            if title:
-                entry_names[node] = title
+    for node in nodes:
+        if isinstance(node, heading_types) and node.level == level:
+            sections.append((heading_index_name(node), [node]))
         elif sections:
             sections[-1][1].append(node)
         else:
             introduction.append(node)
+    return introduction, sections
 
-    sections.sort(key=lambda section: section[0])
-    ast.children = introduction + [node for _, nodes in sections for node in nodes]
+
+def _arrange_parts(nodes):
+    heading_types = (Heading, SetextHeading)
+    ordered, parts = _split_at_headings(nodes, 1, heading_types)
+    for node in ordered:
+        if isinstance(node, heading_types) and node.level == 2:
+            raise DocumentStructureError("Add an H1 part heading above the first H2 entry.")
+
+    part_titles = {}
+    entries = []
+    for name, (heading, *body) in parts:
+        if not name:
+            raise DocumentStructureError("Each H1 part heading must have a title.")
+        part_titles[heading] = name
+        introduction, part_entries = _split_at_headings(body, 2, heading_types)
+        part_entries.sort(key=lambda entry: entry[0])
+        ordered.extend([heading, *introduction])
+        for title, entry in part_entries:
+            if not title:
+                raise DocumentStructureError(f"Each H2 entry in '{name}' must have a title.")
+            for node in entry:
+                if isinstance(node, heading_types):
+                    node.level -= 1
+            ordered.extend(entry)
+        entries.extend(part_entries)
+    return ordered, entries, part_titles
+
+
+def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-encyclopedia.typ") -> int:
+    """Write encyclopedia Typst source and return the number of sorted entries."""
+    with open(input_file, 'r', encoding='utf-8') as f:
+        document_title, use_parts, md_content = _read_front_matter(f.read())
+
+    ast = Document(md_content)
+    part_titles = {}
+    entry_ordinals = {}
+    if use_parts:
+        ast.children, sections, part_titles = _arrange_parts(ast.children)
+        entry_ordinals = {nodes[0]: ordinal for ordinal, (_, nodes) in enumerate(sections, start=1)}
+    else:
+        introduction, sections = _split_at_headings(ast.children, 1)
+        sections.sort(key=lambda section: section[0])
+        ast.children = introduction + [node for _, nodes in sections for node in nodes]
+
+    entry_names = {nodes[0]: title for title, nodes in sections if title}
     index_mentions = collect_index_mentions(sections, entry_names)
 
     cover_title = "On the #linebreak() Nature of #linebreak() Bremwith"
     if document_title is not None:
         cover_title = "#linebreak()".join(map(_title_line, document_title.rstrip("\n").split("\n")))
 
+    template_functions = "fantasy-encyclopedia, encyclopedia-part" if part_titles else "fantasy-encyclopedia"
     typst_output = f"""#import "@preview/in-dexter:0.7.0": *
 #let index-main(target: none, ..args) = context {{
   let physical-page = here().page()
@@ -104,7 +142,7 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
 }}
 
 
-#import {json.dumps(template_import, ensure_ascii=False)}: fantasy-encyclopedia
+#import {json.dumps(template_import, ensure_ascii=False)}: {template_functions}
 #show: fantasy-encyclopedia.with(
   title: [
     #v(-90pt){cover_title}
@@ -112,7 +150,12 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
 )
 """
 
-    with TypstRenderer(entry_names=entry_names, index_mentions=index_mentions) as r:
+    with TypstRenderer(
+        entry_names=entry_names,
+        index_mentions=index_mentions,
+        part_titles=part_titles,
+        entry_ordinals=entry_ordinals,
+    ) as r:
         typst_output += r.render(ast)
 
     typst_output += r"""
@@ -248,8 +291,10 @@ def main():
         entry_count = convert_md_to_typst(input_file, output_file)
     except FrontMatterError as error:
         sys.exit(f"Front matter in {input_file}: {error}")
+    except DocumentStructureError as error:
+        sys.exit(f"Document structure in {input_file}: {error}")
     print(f"Converted {input_file} to {output_file}")
-    print(f"Sorted {entry_count} sections by H1 headings.")
+    print(f"Sorted {entry_count} encyclopedia entries.")
 
 if __name__ == "__main__":
     main()

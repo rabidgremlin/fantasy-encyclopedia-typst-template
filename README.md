@@ -38,6 +38,30 @@ title: |-
 
 A single-line `title` wraps naturally. When `title` is omitted, the cover uses “On the Nature of Bremwith.”
 
+### Organize entries into parts
+
+Set `parts: true` in the front matter. Use `#` for part titles and `##` for entries inside a part.
+
+```markdown
+---
+parts: true
+---
+
+# Places
+
+## The Witherwoods
+
+## Aelstrom Spire
+
+# People
+
+## The Hollow King
+```
+
+Parts appear in manuscript order, each on a centered divider page. Entries sort alphabetically within their part. Place every `##` entry below a `#` part heading. With `parts: false` or with the setting omitted, `#` headings define entries directly.
+
+The included `example.md` demonstrates three parts. If you already installed Typst for this checkout, run `uv run --locked python scripts/setup_typst.py` again to refresh the local template before building it.
+
 ### Index references
 
 Each top-level heading gets a bold page number in the index. Mentions in other entries add regular-weight page numbers under the same name. Matching uses the full heading text and ignores capitalization, so “the Witherwoods” matches “The Witherwoods.” Mentions in an entry’s own body and repeated references to the same page are skipped. Automatic references come from visible body prose, including lists, quotes, table cells, and link labels. Code, introductory text, and footnote definitions are excluded.

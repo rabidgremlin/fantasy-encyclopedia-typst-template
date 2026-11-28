@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from md_to_typst import FrontMatterError, convert_md_to_typst
+from md_to_typst import DocumentStructureError, FrontMatterError, convert_md_to_typst
 
 
 class ConverterTest(unittest.TestCase):
@@ -40,10 +40,47 @@ class ConverterTest(unittest.TestCase):
             ("- A title", "expected a YAML mapping"),
             ("title: false", "must be a nonblank string"),
             ('title: " "', "must be a nonblank string"),
-            ("subtitle: A field for later", "only the 'title' field is supported"),
+            ('parts: "true"', "'parts' must be a boolean"),
+            ("parts: 1", "'parts' must be a boolean"),
+            ("subtitle: A field for later", "only the 'title' and 'parts' fields are supported"),
         ):
             with self.subTest(metadata=metadata), self.assertRaisesRegex(FrontMatterError, message):
                 self.convert(f"---\n{metadata}\n---\n# An entry\n")
+
+    def test_parts_keep_manuscript_order_and_sort_entries_within_each_part(self):
+        typst = self.convert(
+            '---\nparts: true\n---\nBook preface.\n\n# Zoology\n\nPart preface.\n\n'
+            '## Wolves\n\n### Hunting\n\n## Badgers\n\nSee Wolves and Agate.\n\n'
+            '# Alchemy\n\n## Agate\n\n# Empty\n'
+        )
+        markers = (
+            'Book preface.', '#encyclopedia-part("Zoology")', 'Part preface.',
+            '= Badgers #index-main', '= Wolves #index-main', '== Hunting',
+            '#encyclopedia-part("Alchemy")', '= Agate #index-main', '#encyclopedia-part("Empty")',
+        )
+        positions = [typst.index(marker) for marker in markers]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('#index-mention("Agate");', typst)
+        self.assertNotIn('#index-main("Zoology"', typst)
+        self.assertNotIn('#index-main("Hunting"', typst)
+
+    def test_parts_have_distinct_anchors_for_repeated_entry_names(self):
+        typst = self.convert('---\nparts: true\n---\n# First\n\n## Gate\n\n# Second\n\n## Gate\n')
+        for ordinal in (1, 2):
+            self.assertIn(f'index-main("Gate", target: <part-entry-{ordinal}-gate>)', typst)
+
+    def test_parts_support_setext_headings(self):
+        typst = self.convert('---\nparts: true\n---\nPlaces\n======\n\nThe Gate\n--------\n')
+        self.assertIn('#encyclopedia-part("Places")', typst)
+        self.assertIn('= The Gate #index-main("The Gate",', typst)
+
+    def test_h2_entry_requires_a_part(self):
+        with self.assertRaisesRegex(DocumentStructureError, 'Add an H1 part heading'):
+            self.convert('---\nparts: true\n---\n## Stray entry\n\n# A part\n')
+
+    def test_parts_false_preserves_flat_output(self):
+        markdown = '# Zebra\n\n## A subsection\n\n# Ant\n'
+        self.assertEqual(self.convert('---\nparts: false\n---\n' + markdown), self.convert(markdown))
 
     def test_index_mentions_use_the_full_heading_and_prefer_longer_names(self):
         typst = self.convert(

@@ -1,6 +1,15 @@
 
 #import "@preview/hydra:0.6.1": hydra
 
+#let encyclopedia-part(title) = page(
+  columns: 1,
+  header: none,
+  footer: none,
+  align(center + horizon)[
+    #metadata(none)<encyclopedia-part-divider>#text(title, font: "Charm", size: 44pt)
+  ],
+)
+
 #let fantasy-encyclopedia(title:"", body) = {
 
   set page(paper: "a4", numbering: none, background:{image("cover.png", width: 100%)})
@@ -12,13 +21,20 @@
   set page(
     paper: "a4",
     header: context {
-            if calc.odd(here().page()) {
-              align(right, text(emph(hydra(1,skip-starting: false,use-last: true)), font:"Charm"))
-            } else {
-              align(left, text(emph(hydra(1,skip-starting: false)), font: "Charm")) 
-            }
-            //line(length: 100%)
-          },
+      let divider = query(selector(<encyclopedia-part-divider>).before(here())).last(default: none)
+      let right-page = calc.odd(here().page())
+      let running-title = hydra(
+        1,
+        skip-starting: false,
+        use-last: right-page,
+        prev-filter: (_, candidates) => divider == none
+          or candidates.primary.prev.location().page() > divider.location().page(),
+      )
+      align(
+        if right-page { right } else { left },
+        text(emph(running-title), font: "Charm"),
+      )
+    },
     footer: context { 
             if calc.odd(here().page()) {              
               align(right, move(dx: 20pt, text(counter(page).display("1"), font: "Charm", size: 14pt)))
