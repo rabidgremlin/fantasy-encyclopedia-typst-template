@@ -16,8 +16,9 @@ class ConverterTest(unittest.TestCase):
 
     def test_single_line_title(self):
         typst = self.convert("---\ntitle: The Northern Realms\n---\n# An entry\n")
-        self.assertIn('#v(-90pt)#text("The Northern Realms")', typst)
-        self.assertNotIn("title: The Northern Realms", typst)
+        self.assertIn('#let encyclopedia-title = [#text("The Northern Realms")]', typst)
+        self.assertIn('title: encyclopedia-title,', typst)
+        self.assertIn('cover-title: [#v(-90pt)#encyclopedia-title],', typst)
         self.assertIn('= An entry #index-main("An entry", target: <an-entry-index-main-an-entry>)', typst)
 
     def test_literal_title_preserves_line_breaks_and_punctuation(self):
@@ -44,10 +45,22 @@ class ConverterTest(unittest.TestCase):
             ("parts: 1", "'parts' must be a boolean"),
             ('use_paper_texture: "false"', "'use_paper_texture' must be a boolean"),
             ("use_paper_texture: null", "'use_paper_texture' must be a boolean"),
-            ("subtitle: A field for later", "only 'title', 'parts', and 'use_paper_texture' are supported"),
+            ('covers: "false"', "'covers' must be a boolean"),
+            ("covers: null", "'covers' must be a boolean"),
+            ("subtitle: A field for later", "only 'title', 'parts', 'use_paper_texture', and 'covers' are supported"),
         ):
             with self.subTest(metadata=metadata), self.assertRaisesRegex(FrontMatterError, message):
                 self.convert(f"---\n{metadata}\n---\n# An entry\n")
+
+    def test_covers_default_to_true_and_can_be_disabled(self):
+        markdown = "# An entry\n"
+        default = self.convert(markdown)
+        self.assertIn("covers: true,", default)
+        self.assertEqual(self.convert("---\ncovers: true\n---\n" + markdown), default)
+        self.assertEqual(
+            self.convert("---\ncovers: false\n---\n" + markdown),
+            default.replace("covers: true,", "covers: false,"),
+        )
 
     def test_paper_texture_defaults_to_true_and_can_be_disabled(self):
         markdown = "# An entry\n"

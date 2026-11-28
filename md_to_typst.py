@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+from dataclasses import dataclass
 
 import yaml
 from mistletoe import Document
@@ -21,14 +22,22 @@ class DocumentStructureError(ValueError):
     """The Markdown headings do not follow the selected format."""
 
 
-def _read_front_matter(markdown: str) -> tuple[str | None, bool, bool, str]:
+@dataclass(frozen=True)
+class _FrontMatter:
+    title: str | None = None
+    parts: bool = False
+    use_paper_texture: bool = True
+    covers: bool = True
+
+
+def _read_front_matter(markdown: str) -> tuple[_FrontMatter, str]:
     opening, _, rest = markdown.partition("\n")
     if opening.removeprefix("\ufeff") != "---":
-        return None, False, True, markdown
+        return _FrontMatter(), markdown
 
     closing = re.search(r"^---$", rest, re.MULTILINE)
     if closing is None:
-        return None, False, True, markdown
+        return _FrontMatter(), markdown
 
     try:
         metadata = yaml.safe_load(rest[:closing.start()])
@@ -37,22 +46,19 @@ def _read_front_matter(markdown: str) -> tuple[str | None, bool, bool, str]:
 
     body = rest[closing.end():].removeprefix("\n")
     if metadata is None:
-        return None, False, True, body
+        return _FrontMatter(), body
     if not isinstance(metadata, dict):
         raise FrontMatterError("expected a YAML mapping")
-    if metadata.keys() - {"title", "parts", "use_paper_texture"}:
-        raise FrontMatterError("only 'title', 'parts', and 'use_paper_texture' are supported")
+    if metadata.keys() - {"title", "parts", "use_paper_texture", "covers"}:
+        raise FrontMatterError("only 'title', 'parts', 'use_paper_texture', and 'covers' are supported")
 
     title = metadata.get("title")
     if "title" in metadata and (not isinstance(title, str) or not title.strip()):
         raise FrontMatterError("'title' must be a nonblank string")
-    parts = metadata.get("parts", False)
-    if not isinstance(parts, bool):
-        raise FrontMatterError("'parts' must be a boolean (true or false)")
-    use_paper_texture = metadata.get("use_paper_texture", True)
-    if not isinstance(use_paper_texture, bool):
-        raise FrontMatterError("'use_paper_texture' must be a boolean (true or false)")
-    return title, parts, use_paper_texture, body
+    for flag in ("parts", "use_paper_texture", "covers"):
+        if flag in metadata and not isinstance(metadata[flag], bool):
+            raise FrontMatterError(f"'{flag}' must be a boolean (true or false)")
+    return _FrontMatter(**metadata), body
 
 
 def _title_line(line: str) -> str:
@@ -103,12 +109,12 @@ def _arrange_parts(nodes):
 def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-encyclopedia.typ") -> int:
     """Write encyclopedia Typst source and return the number of sorted entries."""
     with open(input_file, 'r', encoding='utf-8') as f:
-        document_title, use_parts, use_paper_texture, md_content = _read_front_matter(f.read())
+        settings, md_content = _read_front_matter(f.read())
 
     ast = Document(md_content)
     part_titles = {}
     entry_ordinals = {}
-    if use_parts:
+    if settings.parts:
         ast.children, sections, part_titles = _arrange_parts(ast.children)
         entry_ordinals = {nodes[0]: ordinal for ordinal, (_, nodes) in enumerate(sections, start=1)}
     else:
@@ -119,9 +125,9 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
     entry_names = {nodes[0]: title for title, nodes in sections if title}
     index_mentions = collect_index_mentions(sections, entry_names)
 
-    cover_title = "On the #linebreak() Nature of #linebreak() Bremwith"
-    if document_title is not None:
-        cover_title = "#linebreak()".join(map(_title_line, document_title.rstrip("\n").split("\n")))
+    title = "On the #linebreak() Nature of #linebreak() Bremwith"
+    if settings.title is not None:
+        title = "#linebreak()".join(map(_title_line, settings.title.rstrip("\n").split("\n")))
 
     template_functions = "fantasy-encyclopedia, encyclopedia-part" if part_titles else "fantasy-encyclopedia"
     typst_output = f"""#import "@preview/in-dexter:0.7.0": *
@@ -146,11 +152,12 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
 
 
 #import {json.dumps(template_import, ensure_ascii=False)}: {template_functions}
+#let encyclopedia-title = [{title}]
 #show: fantasy-encyclopedia.with(
-  use-paper-texture: {json.dumps(use_paper_texture)},
-  title: [
-    #v(-90pt){cover_title}
-  ]
+  title: encyclopedia-title,
+  cover-title: [#v(-90pt)#encyclopedia-title],
+  covers: {json.dumps(settings.covers)},
+  use-paper-texture: {json.dumps(settings.use_paper_texture)},
 )
 """
 

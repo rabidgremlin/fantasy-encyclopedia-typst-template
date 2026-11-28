@@ -23,9 +23,9 @@ uv run --locked python md_to_encyclopia.py example.md
 
 This creates `example.typ` and `example.pdf` beside `example.md`. You can also pass a Markdown file outside the checkout. Relative image paths are resolved from the Markdown folder. A successful build replaces both outputs. Typst downloads the template's `@preview` packages on first use.
 
-### Set the cover title
+### Set the title and covers
 
-Add YAML front matter at the start of the Markdown file. Use `|-` to set the cover line breaks explicitly.
+Add YAML front matter at the start of the Markdown file. Use `|-` to set the title line breaks explicitly.
 
 ```yaml
 ---
@@ -33,10 +33,13 @@ title: |-
   On the
   Nature of
   Bremwith
+covers: true
 ---
 ```
 
-A single-line `title` wraps naturally. When `title` is omitted, the cover uses “On the Nature of Bremwith.”
+A single-line `title` wraps naturally. When `title` is omitted, the title pages use “On the Nature of Bremwith.”
+
+With `covers: true` (the default), the illustrated front cover is followed by a blank left-hand page and a plain inner title page on the right. The artwork-only back cover always lands on the left, with a blank right-hand page before it when needed. With `covers: false`, the PDF opens with the plain inner title page and ends at the index. The body starts at printed page 1 in both layouts.
 
 ### Organize entries into parts
 
@@ -64,7 +67,7 @@ The included `example.md` demonstrates three parts. If you already installed Typ
 
 ### Paper texture
 
-Interior pages, part dividers, and the index use a light parchment texture with antique-gold filigree by default. Set `use_paper_texture: false` in the YAML front matter for white paper with light-gray filigree. The cover uses its own artwork.
+The blank pages inside the covers, inner title page, body, part dividers, and index use a light parchment texture by default. Set `use_paper_texture: false` in YAML front matter for white paper. The body, dividers, and index use antique-gold filigree on parchment and light-gray filigree on white paper. The front and back covers use the cover artwork.
 
 The bundled `paper_texture.jpg` is VWolfdog’s `WarmParchment.jpg`, released under CC0 1.0. [Original texture](https://lpc.opengameart.org/content/parchement-textures) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 

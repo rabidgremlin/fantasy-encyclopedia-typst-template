@@ -10,12 +10,35 @@
   ],
 )
 
-#let fantasy-encyclopedia(title: "", use-paper-texture: true, body) = {
+#let unnumbered-page(body, background: none) = page(
+  paper: "a4",
+  columns: 1,
+  fill: white,
+  background: background,
+  header: none,
+  footer: none,
+  numbering: none,
+  body,
+)
 
-  set page(paper: "a4", numbering: none, background:{image("cover.png", width: 100%)})
-
-  align(horizon+center,text(title, font: "Charm", size: 60pt, fill: rgb("#cdb15b")))
-  pagebreak()
+#let fantasy-encyclopedia(title: "", cover-title: auto, covers: true, use-paper-texture: true, body) = {
+  let paper-background = if use-paper-texture {
+    place(top + left, image("paper_texture.jpg", width: 100%, height: 100%, fit: "cover"))
+    place(top + left, rect(width: 100%, height: 100%, fill: rgb("#ffffffa8"), stroke: none))
+  }
+  let cover-artwork = if covers { image("cover.png", width: 100%) }
+  if covers {
+    let front-title = if cover-title == auto { title } else { cover-title }
+    unnumbered-page(
+      align(center + horizon, text(front-title, font: "Charm", size: 60pt, fill: rgb("#cdb15b"))),
+      background: cover-artwork,
+    )
+    unnumbered-page([], background: paper-background)
+  }
+  unnumbered-page(
+    align(center + horizon, text(title, font: "Charm", size: 44pt, fill: black)),
+    background: paper-background,
+  )
 
   let border-color = if use-paper-texture { "#896c3c" } else { "#929292" }
   let border-svg = read("page_border.svg").replace("currentColor", border-color)
@@ -51,10 +74,7 @@
     columns: 2,
     numbering: "1",
     background: context {
-      if use-paper-texture {
-        place(top + left, image("paper_texture.jpg", width: 100%, height: 100%, fit: "cover"))
-        place(top + left, rect(width: 100%, height: 100%, fill: rgb("#ffffffa8"), stroke: none))
-      }
+      paper-background
       if calc.odd(here().page()) { scale(x: -100%, border) } else { border }
     },
   )
@@ -81,4 +101,10 @@
   ]
 
   body
+  if covers {
+    // Any spacer inserted by the parity break uses the paper background alone.
+    set page(columns: 1, fill: white, background: paper-background, header: none, footer: none, numbering: none)
+    pagebreak(to: "even", weak: true)
+    unnumbered-page([], background: cover-artwork)
+  }
 }
