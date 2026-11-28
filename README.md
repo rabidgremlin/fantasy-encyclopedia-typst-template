@@ -64,7 +64,7 @@ The included `example.md` demonstrates three parts. If you already installed Typ
 
 ### Paper texture
 
-Interior pages, part dividers, and the index use a light parchment texture by default. Set `use_paper_texture: false` in the YAML front matter for white paper with the same page border. The cover uses its own artwork.
+Interior pages, part dividers, and the index use a light parchment texture with antique-gold filigree by default. Set `use_paper_texture: false` in the YAML front matter for white paper with light-gray filigree. The cover uses its own artwork.
 
 The bundled `paper_texture.jpg` is VWolfdog’s `WarmParchment.jpg`, released under CC0 1.0. [Original texture](https://lpc.opengameart.org/content/parchement-textures) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 

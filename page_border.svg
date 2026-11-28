@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2480" height="3508">
-  <!-- Use the original page_border.png as the ink's alpha mask. -->
+  <!-- Use the original page_border.png as the ink's alpha mask. The template sets currentColor. -->
   <filter id="ink-tint" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-    <feFlood flood-color="#896c3c"/>
+    <feFlood flood-color="currentColor"/>
     <feComposite in2="SourceAlpha" operator="in"/>
   </filter>
   <image width="2480" height="3508" opacity="0.8" filter="url(#ink-tint)"

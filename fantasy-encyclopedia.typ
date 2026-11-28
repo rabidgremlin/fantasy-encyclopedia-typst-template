@@ -17,6 +17,9 @@
   align(horizon+center,text(title, font: "Charm", size: 60pt, fill: rgb("#cdb15b")))
   pagebreak()
 
+  let border-color = if use-paper-texture { "#896c3c" } else { "#929292" }
+  let border-svg = read("page_border.svg").replace("currentColor", border-color)
+  let border = image(bytes(border-svg), width: 100%)
 
   set page(
     paper: "a4",
@@ -52,7 +55,6 @@
         place(top + left, image("paper_texture.jpg", width: 100%, height: 100%, fit: "cover"))
         place(top + left, rect(width: 100%, height: 100%, fill: rgb("#ffffffa8"), stroke: none))
       }
-      let border = image("page_border.svg", width: 100%)
       if calc.odd(here().page()) { scale(x: -100%, border) } else { border }
     },
   )
