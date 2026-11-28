@@ -3,12 +3,95 @@ Typst renderer for mistletoe.
 Produces Typst-compatible markup from a Markdown AST.
 """
 import re
-from itertools import chain
+from bisect import bisect_left
+from collections import defaultdict
+from itertools import accumulate, chain
 from typing import Iterable, Sequence
 
 from mistletoe import block_token, span_token, token
 from mistletoe.base_renderer import BaseRenderer
 from mistletoe.markdown_renderer import BlankLine, LinkReferenceDefinitionBlock, LinkReferenceDefinition, Fragment
+
+
+_FOOTNOTE_REFERENCE = re.compile(r"(\[\^\d+\])")
+_FOOTNOTE_DEFINITION = re.compile(r"^\[\^(?P<num>\d+)\]:\s*(?P<txt>.*)")
+
+
+def typst_string(text: str) -> str:
+    """Quote plain text for use as a Typst string."""
+    escaped = text.replace("\\", "\\\\").replace('"', r'\"')
+    escaped = re.sub(r"[\x00-\x1f\x7f]", lambda match: rf"\u{{{ord(match[0]):x}}}", escaped)
+    return f'"{escaped}"'
+
+
+def heading_index_name(heading: block_token.Heading) -> str:
+    """Get the visible title without inline formatting or footnote markers."""
+    def text_of(span):
+        if isinstance(span, span_token.RawText):
+            return _FOOTNOTE_REFERENCE.sub("", span.content)
+        if isinstance(span, span_token.LineBreak):
+            return " "
+        return "".join(map(text_of, span.children or ()))
+
+    return "".join(map(text_of, heading.children)).strip()
+
+
+def _body_spans(blocks):
+    """Yield each independently rendered run of body prose."""
+    for block in blocks:
+        if isinstance(block, block_token.Paragraph):
+            first = block.children[0] if block.children else None
+            if not isinstance(first, span_token.RawText) or not _FOOTNOTE_DEFINITION.match(first.content):
+                yield block.children
+        elif isinstance(block, block_token.TableCell):
+            yield block.children
+        elif isinstance(block, block_token.Table):
+            yield from _body_spans([block.header, *block.children])
+        elif isinstance(block, (block_token.Quote, block_token.List, block_token.ListItem, block_token.TableRow)):
+            yield from _body_spans(block.children)
+
+
+def _visible_text(spans):
+    """Project prose to text while keeping its source tokens and offsets."""
+    for span in spans:
+        if isinstance(span, span_token.RawText):
+            text = _FOOTNOTE_REFERENCE.sub(lambda match: "\0" * len(match[0]), span.content)
+            yield text, span
+        elif isinstance(span, span_token.EscapeSequence):
+            yield span.children[0].content, span
+        elif isinstance(span, span_token.LineBreak) and span.soft:
+            yield " ", None
+        elif isinstance(span, (span_token.Strong, span_token.Emphasis, span_token.Strikethrough, span_token.Link)):
+            yield from _visible_text(span.children)
+        else:
+            # An excluded span interrupts a phrase, even if it renders inline.
+            yield "\0", None
+
+
+def collect_index_mentions(entries, entry_names):
+    """Map visible mentions of other entries to offsets in their source tokens."""
+    names = sorted(dict.fromkeys(entry_names.values()), key=lambda name: len(" ".join(name.split())), reverse=True)
+    if not names:
+        return {}
+
+    patterns = [r"\s+".join(map(re.escape, name.split())) for name in names]
+    alternatives = "|".join(f"({pattern})" for pattern in patterns)
+    matcher = re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.IGNORECASE)
+    mentions = defaultdict(list)
+    for _, (heading, *body) in entries:
+        own_name = entry_names.get(heading, "").casefold()
+        for spans in _body_spans(body):
+            parts = [(text, span) for text, span in _visible_text(spans) if text]
+            ends = list(accumulate(len(text) for text, _ in parts))
+            for match in matcher.finditer("".join(text for text, _ in parts)):
+                name = names[match.lastindex - 1]
+                if name.casefold() == own_name:
+                    continue
+                part_index = bisect_left(ends, match.end())
+                text, span = parts[part_index]
+                offset = match.end() - ends[part_index] + len(text)
+                mentions[span].append((offset, name))
+    return mentions
 
 
 class TypstRenderer(BaseRenderer):
@@ -26,7 +109,9 @@ class TypstRenderer(BaseRenderer):
         self,
         *extras,
         max_line_length: int = 72,
-        normalize_whitespace=False
+        normalize_whitespace=False,
+        entry_names=None,
+        index_mentions=None,
     ):
         # remove footnotes, as in MarkdownRenderer
         block_token.remove_token(block_token.Footnote)
@@ -47,6 +132,8 @@ class TypstRenderer(BaseRenderer):
 
         self.max_line_length = max_line_length
         self.normalize_whitespace = normalize_whitespace
+        self.entry_names = entry_names or {}
+        self.index_mentions = index_mentions or {}
         # mapping for inline footnotes: number -> text
         self.footnotes = {}
 
@@ -75,10 +162,17 @@ class TypstRenderer(BaseRenderer):
 
     # inline renderers
     def render_raw_text(self, token: span_token.RawText) -> Iterable[Fragment]:
+        start = 0
+        for end, name in self.index_mentions.get(token, ()):
+            yield from self.render_text(token.content[start:end])
+            yield Fragment(f"#index-mention({typst_string(name)});", wordwrap=False)
+            start = end
+        yield from self.render_text(token.content[start:])
+
+    def render_text(self, text: str) -> Iterable[Fragment]:
         # handle inline footnote references and normal text
-        text = token.content
         # split out any footnote references "[^n]"
-        parts = re.split(r'(\[\^\d+\])', text)
+        parts = _FOOTNOTE_REFERENCE.split(text)
         for part in parts:
             if not part:
                 continue
@@ -143,6 +237,8 @@ class TypstRenderer(BaseRenderer):
 
     def render_escape_sequence(self, token: span_token.EscapeSequence) -> Iterable[Fragment]:
         yield Fragment("\\" + token.children[0].content)
+        for _, name in self.index_mentions.get(token, ()):
+            yield Fragment(f"#index-mention({typst_string(name)});", wordwrap=False)
 
     def render_line_break(self, token: span_token.LineBreak) -> Iterable[Fragment]:
         yield Fragment(
@@ -170,7 +266,7 @@ class TypstRenderer(BaseRenderer):
             if isinstance(child, block_token.Paragraph) and len(child.children) == 1:
                 span = child.children[0]
                 if isinstance(span, span_token.RawText):
-                    m = re.match(r'^\[\^(?P<num>\d+)\]:\s*(?P<txt>.*)', span.content)
+                    m = _FOOTNOTE_DEFINITION.match(span.content)
                     if m:
                         # store footnote text
                         self.footnotes[m.group('num')] = m.group('txt')
@@ -210,6 +306,14 @@ class TypstRenderer(BaseRenderer):
         slug = self.slugify(text)
         if num:
             slug += num
+        if name := self.entry_names.get(token):
+            key = typst_string(name)
+            # Keep the anchor generated by earlier versions of the converter.
+            anchor_name = raw if len(token.children) == 1 and raw else name
+            slug = self.slugify(f'{anchor_name} #index-main("{anchor_name}")')
+            if len(token.children) > 1 or not raw:
+                heading_line = f"{marker} " + " ".join(self.span_to_lines(token.children, max_line_length=None))
+            heading_line += f" #index-main({key}, target: <{slug}>)"
         # heading and anchor lines
         return [heading_line, f"<{slug}>"]
 

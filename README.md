@@ -38,6 +38,10 @@ title: |-
 
 A single-line `title` wraps naturally. When `title` is omitted, the cover uses “On the Nature of Bremwith.”
 
+### Index references
+
+Each top-level heading gets a bold page number in the index. Mentions in other entries add regular-weight page numbers under the same name. Matching uses the full heading text and ignores capitalization, so “the Witherwoods” matches “The Witherwoods.” Mentions in an entry’s own body and repeated references to the same page are skipped. Automatic references come from visible body prose, including lists, quotes, table cells, and link labels. Code, introductory text, and footnote definitions are excluded.
+
 ### Compile the generated Typst source by hand
 
 Run these commands from the repository root. Pass the generated file's directory as `--root` so its relative images resolve.

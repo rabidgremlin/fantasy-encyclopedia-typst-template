@@ -10,7 +10,7 @@ import yaml
 from mistletoe import Document
 from mistletoe.block_token import Heading
 
-from typst_renderer import TypstRenderer
+from typst_renderer import TypstRenderer, collect_index_mentions, heading_index_name, typst_string
 
 
 class FrontMatterError(ValueError):
@@ -48,9 +48,7 @@ def _read_front_matter(markdown: str) -> tuple[str | None, str]:
 
 
 def _title_line(line: str) -> str:
-    escaped = line.replace("\\", "\\\\").replace('"', r'\"')
-    escaped = re.sub(r"[\x00-\x1f\x7f]", lambda match: rf"\u{{{ord(match[0]):x}}}", escaped)
-    return f'#text("{escaped}")'
+    return f"#text({typst_string(line)})"
 
 
 def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-encyclopedia.typ") -> int:
@@ -61,59 +59,45 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
     # Parse Markdown to AST
     ast = Document(md_content)
 
-    # TODO: hook for further processing of the AST before rendering to Typst
-
-    # Split AST children into sections by H1 headings
+    # Split the document into entries, preserving introductory text separately.
     sections = []
-    unsorted = []
-    current_title = None
-    current_nodes = []
+    introduction = []
+    entry_names = {}
 
-    # sort by heading 1
     for node in ast.children:
         if isinstance(node, Heading) and node.level == 1:
-            if current_title is not None:
-                sections.append((current_title, current_nodes))
-            else:
-                if unsorted:
-                    sections.append(("Unsorted Content", unsorted))
-            current_title = ''.join(
-                child.content for child in node.children if hasattr(child, 'content'))
-            current_nodes = [node]
+            title = heading_index_name(node)
+            sections.append((title, [node]))
+            if title:
+                entry_names[node] = title
+        elif sections:
+            sections[-1][1].append(node)
         else:
-            if current_title is not None:
-                current_nodes.append(node)
-            else:
-                unsorted.append(node)
+            introduction.append(node)
 
-    if current_title is not None:
-        sections.append((current_title, current_nodes))
-    elif unsorted:
-        sections.append(("Unsorted Content", unsorted))
-
-    # Sort sections by title, keeping unsorted section first
-    unsorted_sections = [s for s in sections if s[0] == "Unsorted Content"]
-    sorted_sections = sorted(
-        [s for s in sections if s[0] != "Unsorted Content"],
-        key=lambda x: x[0])
-    final_sections = unsorted_sections + sorted_sections
-    # Update AST children to reflect sorted sections
-    ast.children = [node for _, nodes in final_sections for node in nodes]
-
-    # add index function to each H1 heading
-    for node in ast.children:
-        if isinstance(node, Heading) and node.level == 1:
-            heading: Heading = node
-            title = heading.children[0].content
-            heading.children[0].content = f'{title} #index-main("{title}")'
-
+    sections.sort(key=lambda section: section[0])
+    ast.children = introduction + [node for _, nodes in sections for node in nodes]
+    index_mentions = collect_index_mentions(sections, entry_names)
 
     cover_title = "On the #linebreak() Nature of #linebreak() Bremwith"
     if document_title is not None:
         cover_title = "#linebreak()".join(map(_title_line, document_title.rstrip("\n").split("\n")))
 
     typst_output = f"""#import "@preview/in-dexter:0.7.0": *
-#let index-main(..args) = index(fmt: strong, ..args)
+#let index-main(target: none, ..args) = context {{
+  let page = here().page()
+  // The running header may repeat the heading content on another page.
+  if target == none or query(target).any(it => it.location().page() == page) {{
+    if args.pos().len() == 1 {{ [#metadata(args.pos().first())<encyclopedia-primary>] }}
+    index(fmt: strong, ..args)
+  }}
+}}
+#let index-mention(name) = context {{
+  let page = here().page()
+  if not query(<encyclopedia-primary>).any(it => it.value == name and it.location().page() == page) {{
+    index(name)
+  }}
+}}
 
 
 #import {json.dumps(template_import, ensure_ascii=False)}: fantasy-encyclopedia
@@ -124,7 +108,7 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
 )
 """
 
-    with TypstRenderer() as r:
+    with TypstRenderer(entry_names=entry_names, index_mentions=index_mentions) as r:
         typst_output += r.render(ast)
 
     typst_output += """\n#pagebreak()
@@ -137,7 +121,7 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
     with open(output_file, 'w', encoding='utf-8') as f:
         f.write(typst_output)
 
-    return len(sorted_sections)
+    return len(sections)
 
 
 # def render_nodes(nodes):
