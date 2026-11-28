@@ -21,10 +21,7 @@
           },
     footer: context { 
             if calc.odd(here().page()) {              
-              align(right,  {                             
-                h(20pt)                 
-                text(counter(page).display("1"), font: "Charm",size: 14pt)
-              })
+              align(right, move(dx: 20pt, text(counter(page).display("1"), font: "Charm", size: 14pt)))
             } else {
               align(left,  {
                 h(-20pt)
