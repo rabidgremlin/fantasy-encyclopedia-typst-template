@@ -42,6 +42,8 @@ A single-line `title` wraps naturally. When `title` is omitted, the cover uses �
 
 Each top-level heading gets a bold page number in the index. Mentions in other entries add regular-weight page numbers under the same name. Matching uses the full heading text and ignores capitalization, so “the Witherwoods” matches “The Witherwoods.” Mentions in an entry’s own body and repeated references to the same page are skipped. Automatic references come from visible body prose, including lists, quotes, table cells, and link labels. Code, introductory text, and footnote definitions are excluded.
 
+Index numbers match the printed footers. Entries beginning with “The” also get an alphabetized cross-reference, such as “Witherwoods. *See* The Witherwoods,” unless the shorter name already has its own entry. In the PDF, the cross-reference links to the full index entry.
+
 ### Compile the generated Typst source by hand
 
 Run these commands from the repository root. Pass the generated file's directory as `--root` so its relative images resolve.

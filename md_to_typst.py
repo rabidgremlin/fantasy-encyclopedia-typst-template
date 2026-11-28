@@ -85,9 +85,13 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
 
     typst_output = f"""#import "@preview/in-dexter:0.7.0": *
 #let index-main(target: none, ..args) = context {{
-  let page = here().page()
-  // The running header may repeat the heading content on another page.
-  if target == none or query(target).any(it => it.location().page() == page) {{
+  let physical-page = here().page()
+  let printed-page = counter(page).get()
+  // A running header can repeat the heading, including before the page counter is reset.
+  if target == none or query(target).any(it => {{
+    let location = it.location()
+    location.page() == physical-page and counter(page).at(location) == printed-page
+  }}) {{
     if args.pos().len() == 1 {{ [#metadata(args.pos().first())<encyclopedia-primary>] }}
     index(fmt: strong, ..args)
   }}
@@ -111,11 +115,63 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
     with TypstRenderer(entry_names=entry_names, index_mentions=index_mentions) as r:
         typst_output += r.render(ast)
 
-    typst_output += """\n#pagebreak()
+    typst_output += r"""
+#set page(columns: 1)
 = Index
-#columns(2)[
-  #make-index(title: none)
-  ]"""
+#set par(justify: false)
+#context {
+  // Use in-dexter's register and row renderer so aliases share the same sorting and layout.
+  let (register, initials) = references(auto, false, upper)
+  let occupied = register.values().map(group => group.keys()).flatten().map(lower)
+  let article = regex("(?i)^the\\s+(.+)$")
+  let entry-label(group, name) = label("encyclopedia-index:" + repr((group, name)))
+
+  for (group, entries) in register {
+    for name in entries.keys() {
+      let matched = name.match(article)
+      if matched == none { continue }
+      let alias = matched.captures.first().trim()
+      if alias == "" or lower(alias) in occupied { continue }
+      occupied.push(lower(alias))
+
+      let initial = upper(alias).first()
+      let aliases = register.at(initial, default: (:))
+      let display = [#first-letter-up(alias). #emph[See] #link(entry-label(group, name), first-letter-up(name))]
+      aliases.insert(alias, (display: display, apply-casing: false))
+      register.insert(initial, aliases)
+      if initial not in initials { initials.insert(initial, initial) }
+    }
+  }
+
+  let groups = initials.keys().sorted().map(letter => {
+    let group = initials.at(letter)
+    heading(level: 2, numbering: none, outlined: false, group)
+    let entries = register.at(group)
+    for name in entries.keys().sorted(key: upper) {
+      [#metadata(none)#entry-label(group, name)]
+      // The printed page counter supplies the text, while the link uses the actual PDF page.
+      render-entry(name, entries.at(name), 0, true, upper, first-letter-up, [--], "f.", "ff.")
+    }
+  })
+
+  if groups.len() > 0 {
+    layout(size => {
+      let gutter = 18pt
+      let width = (size.width - gutter) / 2
+      let body = groups.join()
+      // Balance short indexes at a letter boundary. Longer indexes flow normally.
+      if groups.len() > 1 and measure(body, width: width).height <= size.height {
+        let split = range(1, groups.len()).sorted(key: i => {
+          let left = measure(groups.slice(0, i).join(), width: width).height
+          let right = measure(groups.slice(i).join(), width: width).height
+          calc.abs(left - right)
+        }).first()
+        body = groups.slice(0, split).join() + colbreak() + groups.slice(split).join()
+      }
+      columns(2, gutter: gutter, body)
+    })
+  }
+}"""
 
     # Write to output file
     with open(output_file, 'w', encoding='utf-8') as f:
