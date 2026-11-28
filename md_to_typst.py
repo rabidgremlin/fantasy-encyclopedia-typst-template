@@ -3,18 +3,60 @@
 
 import json
 import os
+import re
 import sys
 
+import yaml
 from mistletoe import Document
 from mistletoe.block_token import Heading
 
 from typst_renderer import TypstRenderer
 
 
+class FrontMatterError(ValueError):
+    """The Markdown front matter could not be read."""
+
+
+def _read_front_matter(markdown: str) -> tuple[str | None, str]:
+    opening, _, rest = markdown.partition("\n")
+    if opening.removeprefix("\ufeff") != "---":
+        return None, markdown
+
+    closing = re.search(r"^---$", rest, re.MULTILINE)
+    if closing is None:
+        return None, markdown
+
+    try:
+        metadata = yaml.safe_load(rest[:closing.start()])
+    except yaml.YAMLError as error:
+        raise FrontMatterError(f"Invalid YAML: {error}") from error
+
+    body = rest[closing.end():].removeprefix("\n")
+    if metadata is None:
+        return None, body
+    if not isinstance(metadata, dict):
+        raise FrontMatterError("expected a YAML mapping")
+    if metadata.keys() - {"title"}:
+        raise FrontMatterError("only the 'title' field is supported")
+    if "title" not in metadata:
+        return None, body
+
+    title = metadata["title"]
+    if not isinstance(title, str) or not title.strip():
+        raise FrontMatterError("'title' must be a nonblank string")
+    return title, body
+
+
+def _title_line(line: str) -> str:
+    escaped = line.replace("\\", "\\\\").replace('"', r'\"')
+    escaped = re.sub(r"[\x00-\x1f\x7f]", lambda match: rf"\u{{{ord(match[0]):x}}}", escaped)
+    return f'#text("{escaped}")'
+
+
 def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-encyclopedia.typ") -> int:
     """Write encyclopedia Typst source and return the number of sorted entries."""
     with open(input_file, 'r', encoding='utf-8') as f:
-        md_content = f.read()
+        document_title, md_content = _read_front_matter(f.read())
 
     # Parse Markdown to AST
     ast = Document(md_content)
@@ -66,7 +108,10 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
             heading.children[0].content = f'{title} #index-main("{title}")'
 
 
-    # Begin Typst output
+    cover_title = "On the #linebreak() Nature of #linebreak() Bremwith"
+    if document_title is not None:
+        cover_title = "#linebreak()".join(map(_title_line, document_title.rstrip("\n").split("\n")))
+
     typst_output = f"""#import "@preview/in-dexter:0.7.0": *
 #let index-main(..args) = index(fmt: strong, ..args)
 
@@ -74,7 +119,7 @@ def convert_md_to_typst(input_file, output_file, *, template_import="fantasy-enc
 #import {json.dumps(template_import, ensure_ascii=False)}: fantasy-encyclopedia
 #show: fantasy-encyclopedia.with(
   title: [
-    #v(-90pt)On the #linebreak() Nature of #linebreak() Bremwith
+    #v(-90pt){cover_title}
   ]
 )
 """
@@ -159,7 +204,10 @@ def main():
     if not os.path.isfile(input_file):
         print(f"Error: input file '{input_file}' does not exist")
         sys.exit(1)
-    entry_count = convert_md_to_typst(input_file, output_file)
+    try:
+        entry_count = convert_md_to_typst(input_file, output_file)
+    except FrontMatterError as error:
+        sys.exit(f"Front matter in {input_file}: {error}")
     print(f"Converted {input_file} to {output_file}")
     print(f"Sorted {entry_count} sections by H1 headings.")
 

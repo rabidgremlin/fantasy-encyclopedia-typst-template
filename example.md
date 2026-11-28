@@ -1,3 +1,10 @@
+---
+title: |-
+  On the
+  Nature of
+  Bremwith
+---
+
 # Bremwith
 Bremwith is an ancient and varied land of myth, magic, and memory—an expanse of mist-cloaked mountains, glimmering fens, forgotten ruins, and vibrant settlements stitched together by old roads and older stories. Once the heart of the Celestian Concord—a long-fallen alliance of kingdoms, orders, and freeholds—Bremwith today is a realm both fractured and fertile, where the echoes of legendary ages hum just beneath the surface of everyday life. From the high cliffs of Windshore to the eerie black reefs near Gloamreach, its geography is as treacherous as it is awe-inspiring, a land shaped equally by the elements and the deeds of mortals and gods.
 

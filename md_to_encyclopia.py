@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from md_to_typst import convert_md_to_typst
+from md_to_typst import FrontMatterError, convert_md_to_typst
 from scripts.setup_typst import ROOT, TEMPLATE_IMPORT, TEMPLATE_PACKAGE, VERSION
 
 
@@ -51,6 +51,8 @@ def main(argv=None):
             staged_typ.replace(output_typ)
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"Typst compilation failed (exit code {error.returncode}).\n")
+    except FrontMatterError as error:
+        parser.exit(1, f"Front matter in {markdown}: {error}\n")
     except (OSError, UnicodeError) as error:
         parser.exit(1, f"Could not build the encyclopedia: {error}\n")
     finally:

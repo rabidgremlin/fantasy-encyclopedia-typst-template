@@ -18,23 +18,38 @@ The font licenses are in `fonts/`. [Charm source](https://github.com/google/font
 ## Convert and compile
 
 ```sh
-uv run --locked python md_to_encyclopia.py "notes/My World.md"
+uv run --locked python md_to_encyclopia.py example.md
 ```
 
-This creates `My World.typ` and `My World.pdf` beside the Markdown, even when it lives outside the checkout. Relative image paths are resolved from the Markdown folder. A successful build replaces both outputs. Typst downloads the template's `@preview` packages on first use.
+This creates `example.typ` and `example.pdf` beside `example.md`. You can also pass a Markdown file outside the checkout. Relative image paths are resolved from the Markdown folder. A successful build replaces both outputs. Typst downloads the template's `@preview` packages on first use.
+
+### Set the cover title
+
+Add YAML front matter at the start of the Markdown file. Use `|-` to set the cover line breaks explicitly.
+
+```yaml
+---
+title: |-
+  On the
+  Nature of
+  Bremwith
+---
+```
+
+A single-line `title` wraps naturally. When `title` is omitted, the cover uses “On the Nature of Bremwith.”
 
 ### Compile the generated Typst source by hand
 
 Run these commands from the repository root. Pass the generated file's directory as `--root` so its relative images resolve.
 
 ```sh
-./.typst/0.15.1/typst compile --root notes --font-path .typst/fonts --package-path .typst/packages "notes/My World.typ" "notes/My World.pdf"
+./.typst/0.15.1/typst compile --root . --font-path .typst/fonts --package-path .typst/packages example.typ example.pdf
 ```
 
 On Windows, run this command in PowerShell.
 
 ```powershell
-.\.typst\0.15.1\typst.exe compile --root notes --font-path .typst/fonts --package-path .typst/packages "notes/My World.typ" "notes/My World.pdf"
+.\.typst\0.15.1\typst.exe compile --root . --font-path .typst/fonts --package-path .typst/packages example.typ example.pdf
 ```
 
 ### Convert to Typst only
@@ -44,8 +59,6 @@ Use `convert_md_to_typst(input_file, output_file)` from `md_to_typst.py` in Pyth
 ```sh
 uv run --locked python md_to_typst.py input.md output.typ
 ```
-
-To compile the included `example.typ`, run the manual compile command with `--root .`, `example.typ` as the input, and `example.pdf` as the output.
 
 ## Tests
 
